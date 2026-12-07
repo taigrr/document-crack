@@ -117,14 +117,15 @@ func FromURL(ctx context.Context, fileURL string) (Document, error) {
 // detectFileType identifies the file format based on magic bytes.
 func detectFileType(r io.Reader) (FileType, error) {
 	buf := make([]byte, 8)
-	n, err := r.Read(buf)
-	if err != nil {
+	n, err := io.ReadFull(r, buf)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
 		return "", fmt.Errorf("failed to read file header: %w", err)
 	}
 	if n < 2 {
 		return "", ErrUnknownFormat
 	}
 
+	buf = buf[:n]
 	switch {
 	case bytes.HasPrefix(buf, []byte{0x25, 0x50, 0x44, 0x46, 0x2D}): // %PDF-
 		return TypePDF, nil
