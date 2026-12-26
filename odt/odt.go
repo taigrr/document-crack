@@ -9,6 +9,8 @@ import (
 	"strings"
 )
 
+const textNamespace = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+
 // ODT represents an ODT document for text extraction.
 type ODT struct {
 	Reader io.ReaderAt
@@ -87,11 +89,18 @@ func (d *ODT) Load() error {
 
 				switch t := tok.(type) {
 				case xml.StartElement:
-					// Add newline for paragraph elements
-					if t.Name.Local == "p" && t.Name.Space == "urn:oasis:names:tc:opendocument:xmlns:text:1.0" {
+					if t.Name.Space != textNamespace {
+						continue
+					}
+					switch t.Name.Local {
+					case "p":
 						if content.Len() > 0 {
 							content.WriteString("\n")
 						}
+					case "tab":
+						content.WriteString("\t")
+					case "line-break":
+						content.WriteString("\n")
 					}
 				case xml.CharData:
 					content.Write(t)
