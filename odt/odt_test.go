@@ -1,6 +1,7 @@
 package odt
 
 import (
+	"archive/zip"
 	"bytes"
 	_ "embed"
 	"testing"
@@ -44,5 +45,37 @@ func TestLoadInvalidData(t *testing.T) {
 
 	if err := d.Load(); err == nil {
 		t.Error("expected error for invalid ODT data")
+	}
+}
+
+func TestLoadTextWhitespace(t *testing.T) {
+	for _, test := range []struct{ name, body, want string }{
+		{"tab", "left<text:tab/>right", "left\tright"},
+		{"line break", "first<text:line-break/>second", "first\nsecond"},
+		{"combined", "a<text:tab/>b<text:line-break/><text:span>c</text:span>", "a\tb\nc"},
+		{"foreign namespace", "a<other:tab/><other:line-break/>b", "ab"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var archive bytes.Buffer
+			writer := zip.NewWriter(&archive)
+			content, err := writer.Create("content.xml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = content.Write([]byte(`<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:other="urn:example:other"><text:p>` + test.body + `</text:p></office:document-content>`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := writer.Close(); err != nil {
+				t.Fatal(err)
+			}
+			document := New(bytes.NewReader(archive.Bytes()), int64(archive.Len()))
+			if err := document.Load(); err != nil {
+				t.Fatal(err)
+			}
+			if document.Text != test.want {
+				t.Fatalf("text = %q, want %q", document.Text, test.want)
+			}
+		})
 	}
 }
