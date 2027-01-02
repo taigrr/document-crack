@@ -6,7 +6,6 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
-	"strings"
 
 	"github.com/nguyenthenguyen/docx"
 )
@@ -21,7 +20,7 @@ type Docx struct {
 
 type coreProperties struct {
 	XMLName xml.Name `xml:"http://schemas.openxmlformats.org/package/2006/metadata/core-properties coreProperties"`
-	Title   string   `xml:"title"`
+	Title   string   `xml:"http://purl.org/dc/elements/1.1/ title"`
 }
 
 // New creates a new DOCX extractor.
@@ -39,7 +38,7 @@ func (d *Docx) getTitle() {
 	}
 
 	for _, file := range r.File {
-		if strings.HasSuffix(file.Name, "docProps/core.xml") {
+		if file.Name == "docProps/core.xml" {
 			rc, err := file.Open()
 			if err != nil {
 				return // Title is optional, don't fail
